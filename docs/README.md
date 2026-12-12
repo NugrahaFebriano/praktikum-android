@@ -2,8 +2,6 @@
 
 Aplikasi manajemen keuangan pribadi dan umum berbasis **Flutter**. MoneyTrack dirancang sebagai *Personal Finance Management System*: membantu pengguna mencatat pemasukan dan pengeluaran, mengatur anggaran dan tabungan, serta memahami kondisi keuangannya lewat laporan.
 
-> Repositori ini berisi hasil **Pertemuan 1: Foundation & Setup**. Fitur bisnis (transaksi, anggaran, laporan) dikerjakan di pertemuan berikutnya.
-
 ## Screenshot
 
 Aplikasi berjalan di emulator Android (Medium Phone API 37.0) dengan 5 tab bottom navigation.
