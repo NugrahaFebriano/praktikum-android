@@ -114,10 +114,4 @@ Modul ditulis untuk Flutter 3.19, sedangkan proyek ini dibangun dengan Flutter y
 | `seed.dart` (Langkah 7) | Ditunda sampai tabel `categories` tersedia |
 | Smoke test database | Dijalankan di emulator Android, bukan Chrome |
 
-## Roadmap
 
-Pertemuan berikutnya mengisi placeholder pada tiap tab: tabel kategori dan transaksi, anggaran, laporan, serta profil dengan PIN. Setiap perubahan skema database menaikkan `schemaVersion` dan menambah langkah di `onUpgrade`.
-
-## Penulis
-
-Dicky Nugraha Febriano, NPM 2410010146, Kelas 5E, Teknik Informatika, UNISKA.
