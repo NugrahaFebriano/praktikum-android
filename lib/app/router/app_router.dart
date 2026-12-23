@@ -1,70 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Semua definisi route aplikasi.
-/// 5 tab utama: Home, Transactions, Budget, Reports, Profile.
-/// StatefulShellRoute membuat tiap tab punya navigation stack sendiri.
-final appRouter = GoRouter(
-  initialLocation: Routes.home,
-  routes: [
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          AppShell(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.home,
-              builder: (_, __) =>
-              const PlaceholderScreen(title: 'Home', icon: Icons.home),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.transactions,
-              builder: (_, __) => const PlaceholderScreen(
-                  title: 'Transaksi', icon: Icons.receipt_long),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.budget,
-              builder: (_, __) => const PlaceholderScreen(
-                  title: 'Anggaran', icon: Icons.pie_chart),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.reports,
-              builder: (_, __) => const PlaceholderScreen(
-                  title: 'Laporan', icon: Icons.bar_chart),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.profile,
-              builder: (_, __) =>
-              const PlaceholderScreen(title: 'Profil', icon: Icons.person),
-            ),
-          ],
-        ),
-      ],
-    ),
-  ],
-);
+import '../../features/dashboard/presentation/placeholder_screen.dart';
+import '../../features/onboarding/presentation/create_profile_screen.dart';
+import '../../features/onboarding/presentation/pin_setup_screen.dart';
+import '../../features/onboarding/presentation/pin_unlock_screen.dart';
+import '../../features/onboarding/presentation/splash_screen.dart';
+import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/profile/presentation/auth_provider.dart';
+import '../../features/profile/presentation/auth_state.dart';
+import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/workspace/presentation/create_workspace_screen.dart';
 
-/// Konstanta path route, supaya tidak ada typo string.
 class Routes {
   Routes._();
 
+  static const String splash = '/';
+  static const String welcome = '/welcome';
+  static const String createProfile = '/profile/create';
+  static const String pinSetup = '/pin-setup';
+  static const String pinUnlock = '/pin-unlock';
+  static const String createWorkspace = '/workspace/create';
   static const String home = '/home';
   static const String transactions = '/transactions';
   static const String budget = '/budget';
@@ -72,7 +29,140 @@ class Routes {
   static const String profile = '/profile';
 }
 
-/// App shell dengan bottom navigation.
+/// Router yang reaktif terhadap perubahan auth state.
+final routerProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
+
+  return GoRouter(
+    initialLocation: Routes.splash,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final authAsync = ref.read(authStateProvider);
+      final location = state.matchedLocation;
+
+      // Loading atau error: tetap di splash.
+      if (authAsync.isLoading || authAsync.hasError) {
+        return location == Routes.splash ? null : Routes.splash;
+      }
+
+      final auth = authAsync.requireValue;
+
+      return switch (auth) {
+        AuthLoading() => Routes.splash,
+        AuthNeedsOnboarding() => _allowed(location, const [
+          Routes.welcome,
+          Routes.createProfile,
+          Routes.pinSetup,
+        ])
+            ? null
+            : Routes.welcome,
+        AuthNeedsPin() => _allowed(location, const [Routes.pinUnlock])
+            ? null
+            : Routes.pinUnlock,
+        AuthNeedsWorkspace() =>
+        _allowed(location, const [Routes.createWorkspace])
+            ? null
+            : Routes.createWorkspace,
+      // Saat siap: 5 tab, plus halaman tambah workspace.
+        AuthReady() => _allowed(
+            location, const [..._mainAppRoutes, Routes.createWorkspace])
+            ? null
+            : Routes.home,
+      };
+    },
+    routes: [
+      GoRoute(
+        path: Routes.splash,
+        builder: (_, __) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: Routes.welcome,
+        builder: (_, __) => const WelcomeScreen(),
+      ),
+      GoRoute(
+        path: Routes.createProfile,
+        builder: (_, __) => const CreateProfileScreen(),
+      ),
+      GoRoute(
+        path: Routes.pinSetup,
+        builder: (_, state) => PinSetupScreen(
+          displayName: state.uri.queryParameters['name'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: Routes.pinUnlock,
+        builder: (_, __) => const PinUnlockScreen(),
+      ),
+      GoRoute(
+        path: Routes.createWorkspace,
+        builder: (_, __) => const CreateWorkspaceScreen(),
+      ),
+
+      // Aplikasi utama: 5 tab.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: Routes.home,
+              builder: (_, __) =>
+              const PlaceholderScreen(title: 'Home', icon: Icons.home),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: Routes.transactions,
+              builder: (_, __) => const PlaceholderScreen(
+                  title: 'Transaksi', icon: Icons.receipt_long),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: Routes.budget,
+              builder: (_, __) => const PlaceholderScreen(
+                  title: 'Anggaran', icon: Icons.pie_chart),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: Routes.reports,
+              builder: (_, __) => const PlaceholderScreen(
+                  title: 'Laporan', icon: Icons.bar_chart),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: Routes.profile,
+              builder: (_, __) => const ProfileScreen(),
+            ),
+          ]),
+        ],
+      ),
+    ],
+  );
+});
+
+const _mainAppRoutes = <String>[
+  Routes.home,
+  Routes.transactions,
+  Routes.budget,
+  Routes.reports,
+  Routes.profile,
+];
+
+bool _allowed(String location, List<String> allowed) =>
+    allowed.contains(location);
+
+/// Jembatan Riverpod ke GoRouter.refreshListenable.
+/// Setiap authStateProvider berubah, router menjalankan ulang `redirect`.
+class _RouterRefreshNotifier extends ChangeNotifier {
+  _RouterRefreshNotifier(Ref ref) {
+    ref.listen(authStateProvider, (_, __) => notifyListeners());
+  }
+}
+
 class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
@@ -85,7 +175,6 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
-          // Tap tab yang sedang aktif -> kembali ke halaman root tab itu
           navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,
@@ -118,45 +207,6 @@ class AppShell extends StatelessWidget {
             label: 'Profil',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Placeholder sementara, diganti per fitur di pertemuan berikutnya.
-class PlaceholderScreen extends StatelessWidget {
-  final String title;
-  final IconData icon;
-
-  const PlaceholderScreen({
-    super.key,
-    required this.title,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Coming soon di pertemuan berikutnya',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

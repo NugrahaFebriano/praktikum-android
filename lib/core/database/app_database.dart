@@ -6,13 +6,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'tables/app_profiles.dart';
+import 'tables/workspace_members.dart';
 import 'tables/workspaces.dart';
 
-// File ini dibuat otomatis oleh build_runner (belum ada sampai langkah 4 di bawah)
 part 'app_database.g.dart';
 
 /// Database utama MoneyTrack.
-@DriftDatabase(tables: [AppProfiles, Workspaces])
+@DriftDatabase(tables: [AppProfiles, Workspaces, WorkspaceMembers])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -20,7 +20,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -28,10 +28,13 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
     },
     onUpgrade: (m, from, to) async {
-      // Belum ada migrasi, masih versi 1
+      // User lama (v1) hanya menjalankan blok ini.
+      if (from < 2) {
+        await m.createTable(workspaceMembers);
+      }
+      // Pertemuan 3: if (from < 3) { ... }
     },
     beforeOpen: (details) async {
-      // Foreign key SQLite default OFF, wajib dinyalakan tiap koneksi
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );

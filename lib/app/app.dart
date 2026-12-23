@@ -10,11 +10,15 @@ class MoneyTrackApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(routerProvider);
+
     return MaterialApp.router(
       title: 'MoneyTrack',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      routerConfig: appRouter,
+      darkTheme: AppTheme.darkTheme(),
+      themeMode: ThemeMode.system,
+      routerConfig: router,
     );
   }
 }
